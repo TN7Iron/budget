@@ -216,11 +216,10 @@ footer{margin-top:24px;font-size:12px;color:var(--muted)}
   <div class="card hide" id="updatePanel">
     <h2>Update transactions</h2>
     <div id="updateInfo"></div>
-    <p style="margin:10px 0 0" id="updateHow">This page can’t reach your bank on its own. To pull in new transactions and the latest USAA balance, send <strong>update my budget</strong> in the chat where this page was made. New transactions are added here the next time you open the page; nothing you entered or changed is overwritten.</p>
+    <p style="margin:10px 0 0" id="updateHow">Claude checks your accounts every morning at 5:45 AM and the budget updates on its own: new transactions, the account balances and the Business tab. The Mac needs to be awake with Kuvlesky Budget App and the Claude app running; a missed morning is caught up the next day. Nothing you entered or changed is overwritten.</p>
+    <p class="sub" style="margin:8px 0 0">To update sooner, run the “Kuvlesky budget update” scheduled task in Claude. A bank update file can still be added with Import file.</p>
     <div class="row" style="margin-top:10px">
-      <button class="btn primary" id="copyUpdate">Copy “update my budget”</button>
       <button class="btn" id="closeUpdate">Close</button>
-      <span class="sub" id="copyMsg"></span>
     </div>
   </div>
 
@@ -284,6 +283,17 @@ function mergeSeed(){
   S.seedVersion = SEED_VERSION;
   S.lastUpdate = {on: SEED_VERSION, added: r.added, removed: r.removed};
 }
+/*MERGE-START* The Mac app runs this block (with uid, num and S) to bring in files from the Budget Update folder.
+   Keep it self-contained: it may only use S, uid and num from outside. */
+function getMonth(ym){
+  if(!S.months[ym]){
+    const prior = Object.keys(S.months).filter(k => k < ym).sort().pop();
+    const alloc = {};
+    S.categories.forEach(c => alloc[c.id] = prior ? (S.months[prior].alloc[c.id] || 0) : 0);
+    S.months[ym] = {alloc, fromSavings:0, closed:false, snap:null, tx:[]};
+  }
+  return S.months[ym];
+}
 /* F holds complete transaction lists for each month it includes (same shape as seed or a bank-update file). */
 function mergeFrom(F){
   let added = 0, removed = 0;
@@ -341,7 +351,12 @@ function mergeAccounts(list, fallbackAsOf){
     if(k === USAA_KEY && asOf >= (S.savings.asOf || '')){ S.savings.balance = num(a.balance); S.savings.asOf = asOf; }
   });
 }
-
+/* Keep a saved USAA Checking account in step with the Savings tab. */
+function syncUSAAFromSavings(){
+  const a = (S.accounts || []).find(x => akey(x.name) === USAA_KEY);
+  if(a){ a.balance = S.savings.balance; a.asOf = S.savings.asOf; }
+}
+/*MERGE-END*/
 
 /* ---------- storage ---------- */
 let S;
@@ -626,15 +641,6 @@ const prevQKey = ym => { const {y,q} = qOf(ym); return q===1 ? (y-1)+'-Q4' : y+'
 const qMonths = key => { const [y,q] = key.split('-Q').map(Number); const ny = q===4 ? y+1 : y; const nq = q===4 ? 1 : q+1; const s=(nq-1)*3+1; return [0,1,2].map(i => ny+'-'+String(s+i).padStart(2,'0')); };
 const todayYM = () => { const d = new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); };
 
-function getMonth(ym){
-  if(!S.months[ym]){
-    const prior = Object.keys(S.months).filter(k => k < ym).sort().pop();
-    const alloc = {};
-    S.categories.forEach(c => alloc[c.id] = prior ? (S.months[prior].alloc[c.id] || 0) : 0);
-    S.months[ym] = {alloc, fromSavings:0, closed:false, snap:null, tx:[]};
-  }
-  return S.months[ym];
-}
 const salaryTotal = () => S.salaries.reduce((a,s) => a + num(s.amount), 0);
 function quarterlyFor(ym){
   const key = prevQKey(ym);
@@ -972,11 +978,6 @@ function acctList(){
   return out;
 }
 const todayISO = () => { const d = new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
-/* Keep a saved USAA Checking account in step with the Savings tab. */
-function syncUSAAFromSavings(){
-  const a = (S.accounts || []).find(x => akey(x.name) === USAA_KEY);
-  if(a){ a.balance = S.savings.balance; a.asOf = S.savings.asOf; }
-}
 const signed = a => a.type === 'credit' ? -Math.abs(num(a.balance)) : num(a.balance);
 
 function renderAccounts(){
@@ -1062,22 +1063,16 @@ function render(){
 function showUpdate(){
   const u = S.lastUpdate || {on:S.seedVersion||SEED_VERSION, added:0, removed:0};
   const [y,m,d] = (u.on||SEED_VERSION).split('-').map(Number);
-  let txt = `<div class="callout" style="margin:0">Last updated from your accounts: <strong>${MN[m-1]} ${d}, ${y}</strong>`;
+  let when = `${MN[m-1]} ${d}, ${y}`;
+  if(u.at){ const t = new Date(u.at); if(!isNaN(t)) when += ' at ' + t.toLocaleTimeString('en-US', {hour:'numeric', minute:'2-digit'}); }
+  let txt = `<div class="callout" style="margin:0">Last updated from your accounts: <strong>${when}</strong>${u.auto ? ' (automatic)' : ''}`;
   if(u.added || u.removed) txt += ` · ${u.added} new transaction${u.added===1?'':'s'} added` + (u.removed ? `, ${u.removed} pending charge${u.removed===1?'':'s'} replaced` : '');
   txt += `</div>`;
   document.getElementById('updateInfo').innerHTML = txt;
-  if(MODE !== 'local') document.getElementById('updateHow').innerHTML = 'Send <strong>update my budget</strong> in the Claude chat where this budget was made. Claude gives you an update file; open it here with <strong>Import file</strong>. New transactions are added and the USAA balance is updated — nothing you entered or changed is overwritten.';
-  document.getElementById('copyMsg').textContent = '';
   document.getElementById('updatePanel').classList.remove('hide');
 }
 document.getElementById('updateBtn').addEventListener('click', showUpdate);
 document.getElementById('closeUpdate').addEventListener('click', () => document.getElementById('updatePanel').classList.add('hide'));
-document.getElementById('copyUpdate').addEventListener('click', () => {
-  const msg = document.getElementById('copyMsg');
-  try{
-    navigator.clipboard.writeText('update my budget').then(() => msg.textContent = 'Copied — paste it in the chat.', () => msg.textContent = 'Type “update my budget” in the chat.');
-  }catch(e){ msg.textContent = 'Type “update my budget” in the chat.'; }
-});
 
 document.getElementById('tabs').addEventListener('click', e => { const t = e.target.dataset.tab; if(t){ tab = t; render(); } });
 document.getElementById('exportBtn').addEventListener('click', () => {
@@ -1093,7 +1088,7 @@ document.getElementById('importFile').addEventListener('change', e => {
       const d = JSON.parse(r.result);
       if(d.type === 'bank-update'){
         const res = mergeFrom(d);
-        S.lastUpdate = {on: d.asOf || new Date().toISOString().slice(0,10), added: res.added, removed: res.removed};
+        S.lastUpdate = {on: d.asOf || todayISO(), added: res.added, removed: res.removed, at: new Date().toISOString()};
         save(); render();
         alert(`Bank update imported: ${res.added} new transaction${res.added===1?'':'s'} added` + (res.removed ? `, ${res.removed} pending charge${res.removed===1?'':'s'} replaced.` : '.'));
         return;
