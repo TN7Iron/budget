@@ -88,6 +88,37 @@ input.wide{width:100%;min-width:200px}
 .hide{display:none!important}
 footer{margin-top:24px;font-size:12px;color:var(--muted)}
 
+/* ---------- accounts panel: left frame on wide screens, card at the bottom on phones ---------- */
+#acctPanel{font-variant-numeric:tabular-nums}
+#acctPanel .ahead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+#acctPanel .ahead h2{margin:0}
+#acctPanel .total{background:var(--accent-soft);border-radius:8px;padding:10px 12px;margin-bottom:10px}
+#acctPanel .total .k{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+#acctPanel .total .v{font-size:22px;font-weight:650}
+#acctPanel .grp{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;margin:12px 0 2px;display:flex;justify-content:space-between}
+#acctPanel .acct{padding:8px 0;border-bottom:1px solid var(--border)}
+#acctPanel .acct:last-child{border-bottom:0}
+#acctPanel .acct .top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+#acctPanel .acct .nm{font-weight:600;min-width:0;overflow-wrap:anywhere}
+#acctPanel .acct .bal{font-weight:650;white-space:nowrap}
+#acctPanel .acct .when{font-size:12px;color:var(--muted);margin-top:1px}
+#acctPanel .acct .when.stale{color:var(--warn)}
+#acctPanel .acct .when.none{color:var(--bad)}
+#acctPanel .ed{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+#acctPanel .ed input,#acctPanel .ed select{width:100%;min-width:0}
+#acctPanel .ed .full{grid-column:1/-1}
+#acctPanel .ed input.amt{width:100%}
+@media (min-width:900px){
+  .wrap{max-width:1320px}
+  #app{display:grid;grid-template-columns:300px minmax(0,1fr);column-gap:20px;align-items:start}
+  #main{grid-column:2;grid-row:1}
+  #acctPanel{grid-column:1;grid-row:1 / span 2;position:sticky;top:16px;max-height:calc(100vh - 32px);overflow-y:auto;margin-bottom:0}
+  #footNote{grid-column:2;grid-row:2}
+}
+@media (max-width:899px){
+  #acctPanel{margin-top:18px}
+}
+
 /* ---------- unlock screen (online copy) ---------- */
 #lockScreen{min-height:70vh;display:flex;align-items:center;justify-content:center}
 #lockScreen form{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:24px;width:100%;max-width:340px}
@@ -166,6 +197,7 @@ footer{margin-top:24px;font-size:12px;color:var(--muted)}
   </div>
 
   <div id="app">
+  <div id="main">
   <header>
     <div>
       <h1>Zero-Based Budget</h1>
@@ -205,8 +237,11 @@ footer{margin-top:24px;font-size:12px;color:var(--muted)}
   <section id="tab-savings" class="hide"></section>
   <section id="tab-business" class="hide"></section>
   <section id="tab-history" class="hide"></section>
+  </div>
 
-  <footer id="footNote">When opened from the Budget Server Mac app, everything saves to the Mac and is shared by everyone using it. Opened anywhere else, entries are saved in that browser only — use “Back up” to keep a copy. Bank transactions arrive through bank update files (Import file) or can be added by hand.</footer>
+  <aside id="acctPanel" class="card" aria-label="Account balances"></aside>
+
+  <footer id="footNote">When opened from the Kuvlesky Budget App on the Mac, everything saves to the Mac and is shared by everyone using it. Opened anywhere else, entries are saved in that browser only — use “Back up” to keep a copy. Bank transactions arrive through bank update files (Import file) or can be added by hand.</footer>
   </div>
 </div>
 
@@ -279,9 +314,32 @@ function mergeFrom(F){
   });
   (F.categories || []).forEach(c => { if(!S.categories.find(x => x.id===c.id) && Object.values(F.months).some(m => m.tx.some(t => t.cat===c.id))) S.categories.push(c); });
   if(F.business && (!S.business || (F.business.asOf||'') >= (S.business.asOf||''))) S.business = F.business;
-  if(F.savings && (F.savings.asOf||'') > (S.savings.asOf||'')){ S.savings.balance = F.savings.balance; S.savings.asOf = F.savings.asOf; }
+  if(F.savings && (F.savings.asOf||'') > (S.savings.asOf||'')){ S.savings.balance = F.savings.balance; S.savings.asOf = F.savings.asOf; syncUSAAFromSavings(); }
   (F.quarterly || []).forEach(q => { if(!S.quarterly.some(x => x.quarter===q.quarter)) S.quarterly.push(Object.assign({}, q, {id: q.id || uid()})); });
+  mergeAccounts(F.accounts, F.asOf);
   return {added, removed};
+}
+/* Account balances in a bank update file:
+   accounts: [{name, group:'Personal'|'Business', type:'bank'|'credit', balance, asOf:'YYYY-MM-DD'}]
+   For a credit card, balance is the amount owed (a positive number). A newer asOf replaces an older one. */
+const akey = n => String(n||'').trim().toLowerCase();
+const USAA_KEY = 'usaa checking';
+function mergeAccounts(list, fallbackAsOf){
+  if(!Array.isArray(list)) return;
+  S.accounts = S.accounts || [];
+  list.forEach(a => {
+    if(!a || !String(a.name||'').trim()) return;
+    const k = akey(a.name), asOf = String(a.asOf || fallbackAsOf || '').slice(0,10);
+    const type = a.type === 'credit' ? 'credit' : 'bank';
+    let e = S.accounts.find(x => akey(x.name) === k);
+    if(!e){
+      S.accounts.push({id:uid(), name:String(a.name).trim(), group:a.group || 'Personal', type, balance:num(a.balance), asOf});
+    } else if(asOf >= (e.asOf || '')){
+      e.balance = num(a.balance); e.asOf = asOf; e.type = a.type ? type : (e.type || 'bank');
+      if(a.group) e.group = a.group;
+    }
+    if(k === USAA_KEY && asOf >= (S.savings.asOf || '')){ S.savings.balance = num(a.balance); S.savings.asOf = asOf; }
+  });
 }
 
 
@@ -299,7 +357,7 @@ function load(){
   S = seed();
 }
 /* ---------- where the budget is saved ----------
-   'server': opened from the Budget Server Mac app — saves to the Mac (which keeps the online copy up to date)
+   'server': opened from the Kuvlesky Budget App on the Mac — saves to the Mac (which keeps the online copy up to date)
    'cloud' : opened from the online address — saves straight to the encrypted budget file on GitHub
    'local' : opened anywhere else — saves in this browser only */
 let MODE = 'local', SERVER = false, serverVersion = 0, saveTimer = null, saving = false, pendingSave = false;
@@ -470,11 +528,11 @@ async function loadAsync(){
     try{ res = await cloudFetch(); break; }
     catch(e){
       if(e.message === 'locked'){ cloudTrouble(e); return new Promise(() => {}); }
-      if(e.message === 'auth'){ await showLock('The GitHub key for this budget has expired or was cancelled. Update it in Budget Server on the Mac.', true); return new Promise(() => {}); }
+      if(e.message === 'auth'){ await showLock('The GitHub key for this budget has expired or was cancelled. Update it in Kuvlesky Budget App on the Mac.', true); return new Promise(() => {}); }
       await showLock('Can’t reach GitHub right now. Check the connection and try again.'); // retry after Unlock
     }
   }
-  if(res.missing){ await showLock('The budget hasn’t been put online yet. Turn on the online copy in Budget Server on the Mac.', true); return new Promise(() => {}); }
+  if(res.missing){ await showLock('The budget hasn’t been put online yet. Turn on the online copy in Kuvlesky Budget App on the Mac.', true); return new Promise(() => {}); }
   applyRemote(res);
   if(!S){ S = seed(); save(); }
   else if((S.seedVersion||'') < SEED_VERSION){ mergeSeed(); save(); }
@@ -831,8 +889,8 @@ function renderSavings(){
       <div class="row" style="margin-top:8px"><input id="newBucket" placeholder="Bucket name" style="flex:1;min-width:160px"><input class="amt" inputmode="decimal" id="newBucketAmt" placeholder="Amount"><button class="btn" id="addBucket">Add bucket</button></div>
       <div class="note">Unassigned savings = USAA balance − buckets − what’s still unspent in the current month’s allocation.</div>
     </div>`;
-  bind('#svBal','change', e => { sv.balance = num(e.target.value); save(); render(); });
-  bind('#svAsOf','change', e => { sv.asOf = e.target.value; save(); render(); });
+  bind('#svBal','change', e => { sv.balance = num(e.target.value); syncUSAAFromSavings(); save(); render(); });
+  bind('#svAsOf','change', e => { sv.asOf = e.target.value; syncUSAAFromSavings(); save(); render(); });
   document.querySelectorAll('[data-bf]').forEach(el => el.addEventListener('change', e => {
     const b = sv.buckets.find(x => x.id===e.target.dataset.bid); const f = e.target.dataset.bf;
     b[f] = f==='amount' ? num(e.target.value) : e.target.value; save(); render();
@@ -881,9 +939,121 @@ function renderHistory(){
     </div>`;
 }
 
+/* ---------- accounts panel ---------- */
+let acctEdit = false;
+const STALE_DAYS = 7;
+const MS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function whenText(asOf){
+  const d = String(asOf || '').slice(0,10);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(d)) return {text:'Not updated yet', cls:'none'};
+  const [y,m,dd] = d.split('-').map(Number);
+  const t = new Date(); const today = new Date(t.getFullYear(), t.getMonth(), t.getDate());
+  const days = Math.round((today - new Date(y, m-1, dd)) / 86400000);
+  const ago = days <= 0 ? 'today' : days === 1 ? 'yesterday' : days + ' days ago';
+  return {text:`Updated ${MS[m-1]} ${dd}, ${y} · ${ago}`, cls: days > STALE_DAYS ? 'stale' : ''};
+}
+/* Every account to show: saved accounts, plus USAA Checking from the Savings tab and the
+   Business snapshot's accounts when they aren't saved accounts yet. */
+function acctList(){
+  const saved = (S.accounts || []).map(a => Object.assign({}, a, {src:'saved'}));
+  const have = new Set(saved.map(a => akey(a.name)));
+  const out = saved.map(a => {
+    // USAA Checking also lives on the Savings tab; show whichever was updated more recently
+    if(akey(a.name) === USAA_KEY && (S.savings.asOf || '') > (a.asOf || '')) return Object.assign(a, {balance:S.savings.balance, asOf:S.savings.asOf});
+    return a;
+  });
+  if(!have.has(USAA_KEY) && (S.savings.asOf || num(S.savings.balance)))
+    out.unshift({id:'__usaa', name:'USAA Checking', group:'Personal', type:'bank', balance:S.savings.balance, asOf:S.savings.asOf, src:'savings'});
+  const B = S.business;
+  if(B && Array.isArray(B.accounts)) B.accounts.forEach((a, i) => {
+    if(!a || have.has(akey(a.name))) return;
+    out.push({id:'__biz'+i, name:a.name, group:'Business', type:/card|credit|owed/i.test((a.name||'')+' '+(a.label||'')) ? 'credit' : 'bank', balance:Math.abs(num(a.amt)), asOf:B.asOf, src:'business'});
+  });
+  return out;
+}
+const todayISO = () => { const d = new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
+/* Keep a saved USAA Checking account in step with the Savings tab. */
+function syncUSAAFromSavings(){
+  const a = (S.accounts || []).find(x => akey(x.name) === USAA_KEY);
+  if(a){ a.balance = S.savings.balance; a.asOf = S.savings.asOf; }
+}
+const signed = a => a.type === 'credit' ? -Math.abs(num(a.balance)) : num(a.balance);
+
+function renderAccounts(){
+  const el = document.getElementById('acctPanel'); if(!el) return;
+  const list = acctList();
+  const total = list.reduce((s,a) => s + signed(a), 0);
+  const groups = ['Personal','Business'].concat([...new Set(list.map(a => a.group).filter(g => g && g!=='Personal' && g!=='Business'))]);
+  const newest = list.map(a => String(a.asOf||'').slice(0,10)).filter(Boolean).sort().pop();
+
+  const row = a => {
+    const w = whenText(a.asOf), credit = a.type === 'credit';
+    const amt = credit ? `<span class="neg">${fmt(-Math.abs(num(a.balance)))}</span>` : `<span class="${num(a.balance)<0?'neg':''}">${fmt(a.balance)}</span>`;
+    if(!acctEdit) return `<div class="acct"><div class="top"><span class="nm">${esc(a.name)}</span><span class="bal">${amt}</span></div><div class="when ${w.cls}">${credit?'Card balance owed · ':''}${esc(w.text)}</div></div>`;
+    const fixed = a.src !== 'saved';
+    const ro = a.src === 'business';
+    return `<div class="acct">
+      <div class="top"><span class="nm">${esc(a.name)}</span>${fixed?'':`<button class="link" data-adel="${a.id}" title="Remove account" aria-label="Remove ${esc(a.name)}">✕</button>`}</div>
+      ${ro ? `<div class="when">From the Business snapshot · updates with bank update files</div>` : `<div class="ed">
+        ${fixed ? '' : `<input class="full" data-af="name" data-aid="${a.id}" value="${esc(a.name)}" aria-label="Account name">`}
+        <input class="amt" inputmode="decimal" data-af="balance" data-aid="${a.id}" value="${num(a.balance).toFixed(2)}" aria-label="${credit?'Amount owed':'Balance'}">
+        <input type="date" data-af="asOf" data-aid="${a.id}" value="${esc(String(a.asOf||'').slice(0,10))}" aria-label="Updated on">
+        ${fixed ? '' : `<select data-af="type" data-aid="${a.id}" aria-label="Kind"><option value="bank" ${credit?'':'selected'}>Bank</option><option value="credit" ${credit?'selected':''}>Credit card</option></select>
+        <select data-af="group" data-aid="${a.id}" aria-label="Group">${['Personal','Business'].map(g => `<option ${a.group===g?'selected':''}>${g}</option>`).join('')}</select>`}
+      </div>`}
+    </div>`;
+  };
+
+  let body = '';
+  groups.forEach(g => {
+    const items = list.filter(a => (a.group || 'Personal') === g);
+    if(!items.length) return;
+    const sub = items.reduce((s,a) => s + signed(a), 0);
+    body += `<div class="grp"><span>${esc(g)}</span><span>${fmt(sub)}</span></div>` + items.map(row).join('');
+  });
+  if(!list.length) body = `<p class="sub" style="margin:0">No account balances yet. They arrive with bank update files (Import file), or tap Edit to add them by hand.</p>`;
+
+  el.innerHTML = `
+    <div class="ahead"><h2>Accounts</h2><button class="btn" id="acctEditBtn">${acctEdit?'Done':'Edit'}</button></div>
+    <div class="total"><div class="k">Total across accounts</div><div class="v ${total<0?'neg':''}">${fmt(total)}</div>
+      <div class="sub">${newest ? 'Newest balance: ' + esc(whenText(newest).text.replace('Updated ','')) : 'Bank balances minus card balances owed'}</div></div>
+    ${body}
+    ${acctEdit ? `<div class="row" style="margin-top:10px"><input id="newAcct" placeholder="New account name" style="flex:1;min-width:0"><button class="btn" id="addAcct">Add</button></div>
+      <div class="note">For a credit card, enter the amount owed; it’s subtracted from the total. USAA Checking also updates the Savings tab.</div>` : ''}
+    <div class="note">Dates older than ${STALE_DAYS} days show in amber.</div>`;
+
+  bind('#acctEditBtn','click',() => { acctEdit = !acctEdit; renderAccounts(); });
+  bind('#addAcct','click',() => {
+    const n = document.getElementById('newAcct').value.trim(); if(!n) return;
+    S.accounts = S.accounts || [];
+    if(acctList().some(a => akey(a.name) === akey(n))){ alert('There’s already an account with that name.'); return; }
+    S.accounts.push({id:uid(), name:n, group:'Personal', type:/card|credit/i.test(n)?'credit':'bank', balance:0, asOf:''});
+    save(); renderAccounts();
+  });
+  el.querySelectorAll('[data-adel]').forEach(b => b.addEventListener('click', e => {
+    const a = (S.accounts||[]).find(x => x.id === e.currentTarget.dataset.adel); if(!a) return;
+    if(!confirm(`Remove “${a.name}” from the accounts list?`)) return;
+    S.accounts = S.accounts.filter(x => x.id !== a.id); save(); renderAccounts();
+  }));
+  el.querySelectorAll('[data-af]').forEach(inp => inp.addEventListener('change', e => {
+    const id = e.target.dataset.aid, f = e.target.dataset.af;
+    let v = e.target.value;
+    if(f === 'balance') v = num(v);
+    if(id === '__usaa'){ S.savings[f === 'balance' ? 'balance' : 'asOf'] = v; save(); render(); return; }
+    const a = (S.accounts||[]).find(x => x.id === id); if(!a) return;
+    if(akey(a.name) === USAA_KEY && (S.savings.asOf || '') > (a.asOf || '')){ a.balance = S.savings.balance; a.asOf = S.savings.asOf; }
+    if(f === 'name'){ v = String(v).trim(); if(!v){ renderAccounts(); return; } }
+    a[f] = v;
+    if(f === 'balance' && !e.target.closest('.ed').querySelector('[data-af="asOf"]').value) a.asOf = todayISO();
+    if(akey(a.name) === USAA_KEY && (f === 'balance' || f === 'asOf')){ S.savings.balance = a.balance; S.savings.asOf = a.asOf; }
+    save(); render();
+  }));
+}
+
 function bind(sel, ev, fn){ const el = document.querySelector(sel); if(el) el.addEventListener(ev, fn); }
 
 function render(){
+  renderAccounts();
   ['month','quarterly','savings','business','history'].forEach(t => document.getElementById('tab-'+t).classList.toggle('hide', t!==tab));
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab===tab));
   ({month:renderMonth, quarterly:renderQuarterly, savings:renderSavings, business:renderBusiness, history:renderHistory})[tab]();
