@@ -1,0 +1,944 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#f6f5f1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16181b" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Budget">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Zero-Based Budget</title>
+<style>
+:root{
+  --bg:#f6f5f1; --surface:#ffffff; --surface2:#f0eee8; --text:#1f2328; --muted:#6a6f76;
+  --border:#e2dfd6; --accent:#2f5d8a; --accent-soft:#e3ecf5; --good:#2e7d4f; --good-soft:#e2f2e8;
+  --bad:#b23a3a; --bad-soft:#f7e3e3; --warn:#9a6a00; --warn-soft:#fbf0d6; --bar:#d9d6cc;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#16181b; --surface:#1e2125; --surface2:#25292e; --text:#e8e9eb; --muted:#9aa0a8;
+    --border:#30353b; --accent:#7fb0e0; --accent-soft:#1f2f40; --good:#6cc493; --good-soft:#18301f;
+    --bad:#ec8585; --bad-soft:#3a1f1f; --warn:#e3b65a; --warn-soft:#3a2f14; --bar:#3a3f46;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#16181b; --surface:#1e2125; --surface2:#25292e; --text:#e8e9eb; --muted:#9aa0a8;
+  --border:#30353b; --accent:#7fb0e0; --accent-soft:#1f2f40; --good:#6cc493; --good-soft:#18301f;
+  --bad:#ec8585; --bad-soft:#3a1f1f; --warn:#e3b65a; --warn-soft:#3a2f14; --bar:#3a3f46;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:22px;margin:0}
+h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);font-size:13px}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+nav.tabs{display:flex;gap:4px;flex-wrap:wrap;margin:10px 0 16px;border-bottom:1px solid var(--border)}
+nav.tabs button{background:none;border:0;border-bottom:2px solid transparent;padding:8px 12px;color:var(--muted);font:inherit;cursor:pointer}
+nav.tabs button.on{color:var(--text);border-bottom-color:var(--accent);font-weight:600}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px}
+.stat .k{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+.stat .v{font-size:21px;font-weight:650;margin-top:2px;font-variant-numeric:tabular-nums}
+.stat.zero{border-color:var(--good);background:var(--good-soft)}
+.stat.over{border-color:var(--bad);background:var(--bad-soft)}
+.stat.under{border-color:var(--warn);background:var(--warn-soft)}
+.monthbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.monthbar .m{font-weight:650;font-size:17px;min-width:150px;text-align:center}
+button.btn{font:inherit;font-size:14px;padding:6px 12px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer}
+button.btn:hover{background:var(--surface2)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+:root[data-theme="dark"] button.primary{color:#10161c}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) button.primary{color:#10161c}}
+button.link{background:none;border:0;color:var(--muted);cursor:pointer;font:inherit;padding:2px 6px}
+button.link:hover{color:var(--bad)}
+.pill{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:var(--surface2);color:var(--muted)}
+.pill.closed{background:var(--good-soft);color:var(--good)}
+.tbl{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.tbl th{text-align:left;font-size:12px;color:var(--muted);font-weight:600;padding:6px 6px;border-bottom:1px solid var(--border)}
+.tbl td{padding:6px;border-bottom:1px solid var(--border);vertical-align:middle}
+.tbl td.n,.tbl th.n{text-align:right}
+.tbl tr:last-child td{border-bottom:0}
+.tbl tfoot td{font-weight:650;border-top:2px solid var(--border)}
+.scroll{overflow-x:auto}
+input,select{font:inherit;font-size:14px;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:5px 7px}
+input.amt{width:110px;text-align:right;font-variant-numeric:tabular-nums}
+input:disabled,select:disabled{opacity:.6}
+.bar{height:6px;background:var(--bar);border-radius:3px;overflow:hidden;min-width:60px}
+.bar i{display:block;height:100%;background:var(--accent)}
+.bar i.over{background:var(--bad)}
+.neg{color:var(--bad)}
+.pos{color:var(--good)}
+.note{font-size:13px;color:var(--muted);margin-top:8px}
+.callout{background:var(--accent-soft);border-radius:8px;padding:10px 12px;font-size:14px;margin-bottom:14px}
+.callout.warn{background:var(--warn-soft)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.addform{display:grid;grid-template-columns:130px 1fr 110px auto 170px 150px auto;gap:6px;margin-top:10px;align-items:center}
+.refund{display:flex;align-items:center;gap:4px;font-size:13px;color:var(--muted);white-space:nowrap}
+.refund input{width:auto}
+input.wide{width:100%;min-width:200px}
+@media (max-width:860px){.addform{grid-template-columns:1fr 1fr}.addform .desc{grid-column:1/-1}}
+.hide{display:none!important}
+footer{margin-top:24px;font-size:12px;color:var(--muted)}
+
+/* ---------- unlock screen (online copy) ---------- */
+#lockScreen{min-height:70vh;display:flex;align-items:center;justify-content:center}
+#lockScreen form{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:24px;width:100%;max-width:340px}
+#lockScreen h1{margin-bottom:6px}
+#lockScreen p{color:var(--muted);font-size:14px;margin:0 0 14px}
+#lockScreen input[type=password]{width:100%;font-size:18px;padding:10px;text-align:center}
+#lockScreen label.rem{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--muted);margin-top:12px}
+#lockScreen button{width:100%;margin-top:14px;padding:10px;font-size:16px}
+#lockScreen .err{color:var(--bad);font-size:14px;margin-top:10px;min-height:1em}
+
+/* ---------- phones ---------- */
+@media (max-width:640px){
+  body{font-size:16px}
+  .wrap{padding:12px max(12px, env(safe-area-inset-right)) 48px max(12px, env(safe-area-inset-left))}
+  header{align-items:stretch}
+  header > .row{width:100%}
+  header > .row .btn{flex:1 1 auto}
+  #syncStatus{width:100%;order:9}
+  h1{font-size:20px}
+  nav.tabs{position:sticky;top:0;z-index:5;background:var(--bg);flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin:8px -12px 12px;padding:0 12px}
+  nav.tabs::-webkit-scrollbar{display:none}
+  nav.tabs button{white-space:nowrap;padding:10px 12px}
+  .card{padding:12px;border-radius:12px}
+  .grid{grid-template-columns:1fr 1fr;gap:8px}
+  .stat{padding:10px}
+  .stat .v{font-size:18px}
+  button.btn{min-height:40px;padding:8px 12px}
+  button.link{min-width:36px;min-height:36px;font-size:16px}
+  input,select{font-size:16px;padding:8px}   /* 16px stops iPhone from zooming in */
+  input.amt{width:120px}
+  input.wide{min-width:0}
+  .monthbar{width:100%;justify-content:space-between}
+  .monthbar .m{min-width:0;flex:1}
+  .monthbar + div{width:100%}
+  .monthbar + div .btn{width:100%;margin-top:8px}
+  .addform > *{min-width:0}
+  .addform input,.addform select{width:100%}
+  .addform input[type=date]{grid-column:1/-1}
+  .addform .refund input{width:auto}
+  .addform .btn{grid-column:1/-1}
+  .scroll{overflow-x:visible}
+
+  /* tables become one block per row */
+  .tbl.stack thead{display:none}
+  .tbl.stack, .tbl.stack tbody, .tbl.stack tfoot{display:block}
+  .tbl.stack tr{display:flex;flex-direction:column;position:relative;padding:10px 0;border-bottom:1px solid var(--border)}
+  .tbl.stack tbody tr:last-child{border-bottom:0}
+  .tbl.stack tfoot tr{border-top:2px solid var(--border);border-bottom:0}
+  .tbl.stack td{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:3px 0;border:0;text-align:right}
+  .tbl.stack td::before{content:attr(data-label);color:var(--muted);font-size:13px;text-align:left;font-weight:400}
+  .tbl.stack td.t{display:block;order:-1;text-align:left;font-weight:600;padding-right:40px}
+  .tbl.stack td.t::before{content:none}
+  .tbl.stack td.t input{width:100%;font-weight:400}
+  .tbl.stack td.x{position:absolute;top:4px;right:0;padding:0}
+  .tbl.stack td.x::before{content:none}
+  .tbl.stack td.full{display:block;width:auto!important}
+  .tbl.stack td.full::before{content:none}
+  .tbl.stack td.full[colspan]{text-align:left}
+  .tbl.stack td:empty{display:none}
+  .tbl.stack .bar{margin-top:4px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="lockScreen" class="hide">
+    <form id="lockForm" autocomplete="on">
+      <h1>Zero-Based Budget</h1>
+      <p>Enter the budget passphrase to open it on this device.</p>
+      <input type="text" name="username" value="budget" autocomplete="username" class="hide" aria-hidden="true" tabindex="-1">
+      <input type="password" id="passIn" autocomplete="current-password" aria-label="Passphrase" placeholder="Passphrase">
+      <label class="rem"><input type="checkbox" id="remember" checked> Remember on this device</label>
+      <button class="btn primary" type="submit" id="unlockBtn">Unlock</button>
+      <div class="err" id="lockErr"></div>
+    </form>
+  </div>
+
+  <div id="app">
+  <header>
+    <div>
+      <h1>Zero-Based Budget</h1>
+      <div class="sub">Household money from USAA Checking and the personal Citi card · quarterly pay spread across the next quarter</div>
+    </div>
+    <div class="row">
+      <span class="sub" id="syncStatus"></span>
+      <button class="btn primary" id="updateBtn">Update transactions</button>
+      <button class="btn" id="exportBtn">Back up</button>
+      <button class="btn" id="importBtn">Import file</button>
+      <button class="btn hide" id="lockBtn" title="Lock and forget the passphrase on this device">Lock</button>
+      <input type="file" id="importFile" accept=".json" class="hide">
+    </div>
+  </header>
+
+  <div class="card hide" id="updatePanel">
+    <h2>Update transactions</h2>
+    <div id="updateInfo"></div>
+    <p style="margin:10px 0 0" id="updateHow">This page can’t reach your bank on its own. To pull in new transactions and the latest USAA balance, send <strong>update my budget</strong> in the chat where this page was made. New transactions are added here the next time you open the page; nothing you entered or changed is overwritten.</p>
+    <div class="row" style="margin-top:10px">
+      <button class="btn primary" id="copyUpdate">Copy “update my budget”</button>
+      <button class="btn" id="closeUpdate">Close</button>
+      <span class="sub" id="copyMsg"></span>
+    </div>
+  </div>
+
+  <nav class="tabs" id="tabs">
+    <button data-tab="month" class="on">This month</button>
+    <button data-tab="quarterly">Quarterly pay</button>
+    <button data-tab="savings">Savings buckets</button>
+    <button data-tab="business">Business</button>
+    <button data-tab="history">History</button>
+  </nav>
+
+  <section id="tab-month"></section>
+  <section id="tab-quarterly" class="hide"></section>
+  <section id="tab-savings" class="hide"></section>
+  <section id="tab-business" class="hide"></section>
+  <section id="tab-history" class="hide"></section>
+
+  <footer id="footNote">When opened from the Budget Server Mac app, everything saves to the Mac and is shared by everyone using it. Opened anywhere else, entries are saved in that browser only — use “Back up” to keep a copy. Bank transactions arrive through bank update files (Import file) or can be added by hand.</footer>
+  </div>
+</div>
+
+<script>
+(function(){
+const KEY = 'zbb-budget-v1';
+const ACCTS = ['USAA Checking','Citi personal card','Cash','Other'];
+const uid = () => Math.random().toString(36).slice(2,10);
+
+/* ---------- seed data (from linked accounts, Dec 4, 2026) ---------- */
+function seed(){
+  // Starting categories only — amounts are set on the page or come from an imported backup.
+  const C = [
+    ['mortgage','Mortgage',0],['loan','Other loan payment',0],['util','Utilities (electric, internet, phone)',0],
+    ['food','Groceries & dining',0],['shop','Shopping',0],['home','Home improvement',0],
+    ['med','Medical',0],['fun','Entertainment',0],['gas','Gas & transportation',0],['care','Personal care & fitness',0],
+    ['svc','Services & insurance',0],['travel','Travel',0],['invest','Investing',0],
+    ['xfer','Transfers',0],['misc','Misc (cash, fees, gifts)',0]
+  ];
+  return {
+    version:1,
+    salaries:[
+      {id:uid(), name:'Monthly salary 1', amount:0},
+      {id:uid(), name:'Monthly salary 2', amount:0}
+    ],
+    quarterly:[],
+    categories: C.map(c => ({id:c[0], name:c[1]})),
+    months:{},
+    savings:{balance:0, asOf:'', buckets:[]},
+    business:null,
+    seedVersion: SEED_VERSION,
+    lastUpdate: {on: SEED_VERSION, added: 0, removed: 0}
+  };
+}
+const SEED_VERSION = '2026-12-04';
+
+/* Merge newer bank data into saved entries without overwriting anything the user changed. */
+function mergeSeed(){
+  const r = mergeFrom(seed());
+  S.seedVersion = SEED_VERSION;
+  S.lastUpdate = {on: SEED_VERSION, added: r.added, removed: r.removed};
+}
+/* F holds complete transaction lists for each month it includes (same shape as seed or a bank-update file). */
+function mergeFrom(F){
+  let added = 0, removed = 0;
+  F.months = F.months || {};
+  Object.keys(F.months).forEach(ym => {
+    const M = getMonth(ym);
+    const fresh = F.months[ym].tx;
+    const freshIds = new Set(fresh.map(t => t.pid));
+    // tag earlier rows that predate bank ids
+    M.tx.forEach(e => {
+      if(e.pid) return;
+      const f = fresh.find(x => x.date===e.date && Math.abs(x.amount-e.amount)<0.005 && x.desc===e.desc && !M.tx.some(y => y.pid===x.pid));
+      if(f){ e.pid = f.pid; e.pending = f.pending; }
+    });
+    // drop pending rows the bank no longer lists (they posted under a new id, or were cancelled)
+    if(!M.closed){
+      const before = M.tx.length;
+      M.tx = M.tx.filter(e => !(e.pending && e.pid && !freshIds.has(e.pid)));
+      removed += before - M.tx.length;
+    }
+    // add rows not yet on the page
+    fresh.forEach(f => {
+      const e = M.tx.find(x => x.pid===f.pid);
+      if(e){ e.pending = f.pending; return; }
+      if(M.closed) return;
+      M.tx.push(Object.assign({}, f, {id: f.id || uid()})); added++;
+    });
+  });
+  (F.categories || []).forEach(c => { if(!S.categories.find(x => x.id===c.id) && Object.values(F.months).some(m => m.tx.some(t => t.cat===c.id))) S.categories.push(c); });
+  if(F.business && (!S.business || (F.business.asOf||'') >= (S.business.asOf||''))) S.business = F.business;
+  if(F.savings && (F.savings.asOf||'') > (S.savings.asOf||'')){ S.savings.balance = F.savings.balance; S.savings.asOf = F.savings.asOf; }
+  (F.quarterly || []).forEach(q => { if(!S.quarterly.some(x => x.quarter===q.quarter)) S.quarterly.push(Object.assign({}, q, {id: q.id || uid()})); });
+  return {added, removed};
+}
+
+
+/* ---------- storage ---------- */
+let S;
+function load(){
+  try{
+    const raw = localStorage.getItem(KEY);
+    if(raw){
+      S = JSON.parse(raw);
+      if((S.seedVersion||'') < SEED_VERSION){ mergeSeed(); save(); }
+      return;
+    }
+  }catch(e){}
+  S = seed();
+}
+/* ---------- where the budget is saved ----------
+   'server': opened from the Budget Server Mac app — saves to the Mac (which keeps the online copy up to date)
+   'cloud' : opened from the online address — saves straight to the encrypted budget file on GitHub
+   'local' : opened anywhere else — saves in this browser only */
+let MODE = 'local', SERVER = false, serverVersion = 0, saveTimer = null, saving = false, pendingSave = false;
+const $ = id => document.getElementById(id);
+function setSync(text, bad){ const el = $('syncStatus'); if(!el) return; el.textContent = text; el.style.color = bad ? 'var(--bad)' : ''; }
+const okLabel = () => MODE === 'cloud' ? 'Saved online' : 'Saved to Mac';
+async function detectServer(){
+  try{ const r = await fetch('/api/ping', {cache:'no-store'}); if(!r.ok) return false; const j = await r.json(); return !!j && j.app === 'budget-server'; }
+  catch(e){ return false; }
+}
+
+/* ----- online copy: encryption (the passphrase never leaves this device) ----- */
+const CLOUD = {access:null, cfg:null, keys:{}, pass:null, sha:null, version:0};
+const KEYSTORE = 'zbb-cloud-key-v1';
+const te = new TextEncoder(), td = new TextDecoder();
+function b64e(bytes){ bytes = new Uint8Array(bytes); let s = ''; for(let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s); }
+function b64d(str){ const s = atob(String(str).replace(/\s+/g,'')); const out = new Uint8Array(s.length); for(let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i); return out; }
+async function deriveRaw(pass, saltB64, iter){
+  const base = await crypto.subtle.importKey('raw', te.encode(pass), 'PBKDF2', false, ['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2', hash:'SHA-256', salt:b64d(saltB64), iterations:iter}, base, 256));
+}
+const aesKey = raw => crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt','decrypt']);
+async function openBox(box, key){
+  const pt = await crypto.subtle.decrypt({name:'AES-GCM', iv:b64d(box.iv)}, key, b64d(box.data));
+  return JSON.parse(td.decode(pt));
+}
+async function sealBox(obj, key, saltB64, iter){
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, te.encode(JSON.stringify(obj)));
+  return {format:'budget-enc-1', kdf:'PBKDF2-SHA256', iter, salt:saltB64, iv:b64e(iv), data:b64e(ct)};
+}
+async function keyFor(box){
+  if(CLOUD.keys[box.salt]) return CLOUD.keys[box.salt];
+  if(!CLOUD.pass) throw new Error('locked');
+  return CLOUD.keys[box.salt] = await aesKey(await deriveRaw(CLOUD.pass, box.salt, box.iter));
+}
+async function tryRemembered(){
+  try{
+    const r = JSON.parse(localStorage.getItem(KEYSTORE) || 'null');
+    if(!r || r.salt !== CLOUD.access.salt) return false;
+    const key = await aesKey(b64d(r.raw));
+    CLOUD.cfg = await openBox(CLOUD.access, key);
+    CLOUD.keys[CLOUD.access.salt] = key;
+    return true;
+  }catch(e){ try{ localStorage.removeItem(KEYSTORE); }catch(_){} return false; }
+}
+async function unlockWith(pass, remember){
+  const raw = await deriveRaw(pass, CLOUD.access.salt, CLOUD.access.iter);
+  const key = await aesKey(raw);
+  CLOUD.cfg = await openBox(CLOUD.access, key);   // fails if the passphrase is wrong
+  CLOUD.keys = {[CLOUD.access.salt]: key};
+  CLOUD.pass = pass;
+  try{
+    if(remember) localStorage.setItem(KEYSTORE, JSON.stringify({salt: CLOUD.access.salt, raw: b64e(raw)}));
+    else localStorage.removeItem(KEYSTORE);
+  }catch(e){}
+}
+let lockResolve = null;
+function showLock(msg, fatal){
+  return new Promise(resolve => {
+    $('app').classList.add('hide');
+    $('lockScreen').classList.remove('hide');
+    $('lockErr').textContent = msg || '';
+    ['passIn','unlockBtn'].forEach(id => $(id).classList.toggle('hide', !!fatal));
+    $('remember').parentElement.classList.toggle('hide', !!fatal);
+    $('passIn').value = '';
+    if(!fatal) setTimeout(() => $('passIn').focus(), 50);
+    lockResolve = resolve;
+  });
+}
+$('lockForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const pass = $('passIn').value;
+  if(!pass){ $('lockErr').textContent = 'Enter the passphrase.'; return; }
+  const btn = $('unlockBtn'); btn.disabled = true; btn.textContent = 'Unlocking…'; $('lockErr').textContent = '';
+  try{
+    await unlockWith(pass, $('remember').checked);
+    $('lockScreen').classList.add('hide'); $('app').classList.remove('hide');
+    if(lockResolve){ const r = lockResolve; lockResolve = null; r(); }
+  }catch(err){ $('lockErr').textContent = 'That passphrase didn’t match.'; }
+  finally{ btn.disabled = false; btn.textContent = 'Unlock'; }
+});
+$('passIn').addEventListener('input', () => { $('lockErr').textContent = ''; });
+$('lockBtn').addEventListener('click', () => {
+  if(!confirm('Lock the budget on this device? You’ll need the passphrase to open it again.')) return;
+  try{ localStorage.removeItem(KEYSTORE); }catch(e){}
+  location.reload();
+});
+
+/* ----- online copy: GitHub ----- */
+function gh(method, path, body){
+  const h = {Accept:'application/vnd.github+json', Authorization:'Bearer ' + CLOUD.cfg.token};
+  if(body) h['Content-Type'] = 'application/json';
+  return fetch('https://api.github.com' + path, {method, headers:h, cache:'no-store', body: body ? JSON.stringify(body) : undefined});
+}
+const repoPath = () => '/repos/' + encodeURIComponent(CLOUD.cfg.owner) + '/' + encodeURIComponent(CLOUD.cfg.repo);
+const dataPath = () => repoPath() + '/contents/' + CLOUD.cfg.path.split('/').map(encodeURIComponent).join('/');
+async function cloudFetch(){
+  const r = await gh('GET', dataPath());
+  if(r.status === 404) return {missing:true};
+  if(r.status === 401 || r.status === 403) throw new Error('auth');
+  if(!r.ok) throw new Error('net');
+  const j = await r.json();
+  let content = j.content;
+  if(!content || j.encoding !== 'base64'){          // files over 1 MB come through the blob API
+    const b = await gh('GET', repoPath() + '/git/blobs/' + j.sha);
+    if(!b.ok) throw new Error('net');
+    content = (await b.json()).content;
+  }
+  const file = JSON.parse(td.decode(b64d(content)));
+  const payload = await openBox(file, await keyFor(file));
+  return {sha:j.sha, payload};
+}
+async function cloudPush(){
+  const payload = {version: CLOUD.version + 1, savedAt: new Date().toISOString(), state: S};
+  const file = await sealBox(payload, await keyFor(CLOUD.access), CLOUD.access.salt, CLOUD.access.iter);
+  const body = {message: 'Budget saved from the budget page', content: btoa(JSON.stringify(file))};
+  if(CLOUD.sha) body.sha = CLOUD.sha;
+  const r = await gh('PUT', dataPath(), body);
+  if(r.status === 409 || r.status === 422) return 'conflict';
+  if(r.status === 401 || r.status === 403) throw new Error('auth');
+  if(!r.ok) throw new Error('net');
+  const j = await r.json();
+  CLOUD.sha = j.content.sha; CLOUD.version = payload.version;
+  return 'ok';
+}
+function cloudTrouble(e, saving){
+  if(e && e.message === 'locked'){ try{ localStorage.removeItem(KEYSTORE); }catch(_){} location.reload(); return; }
+  if(e && e.message === 'auth'){ setSync('Can’t save: the GitHub key on the Mac has expired or was cancelled', true); return; }
+  setSync(saving ? 'Not saved — can’t reach GitHub. It will retry with your next change.' : 'Can’t reach GitHub right now', true);
+}
+function applyRemote(res){
+  CLOUD.sha = res.sha; CLOUD.version = res.payload.version || 0;
+  if(res.payload.state) S = res.payload.state;
+}
+
+/* ----- loading and saving (all modes) ----- */
+async function loadAsync(){
+  if(await detectServer()) MODE = 'server';
+  else if(location.protocol === 'https:'){
+    try{
+      const r = await fetch('access.json', {cache:'no-store'});
+      if(r.ok){ const a = await r.json(); if(a && a.format === 'budget-access-1'){ CLOUD.access = a; MODE = 'cloud'; } }
+    }catch(e){}
+  }
+  SERVER = MODE === 'server';
+
+  if(MODE === 'local'){ load(); return; }
+
+  if(MODE === 'server'){
+    const r = await fetch('/api/data', {cache:'no-store'});
+    if(r.status === 401){ location.href = '/login'; throw new Error('login'); }
+    const j = await r.json();
+    serverVersion = j.version;
+    if(j.state){ S = j.state; if((S.seedVersion||'') < SEED_VERSION){ mergeSeed(); save(); } else setSync('Saved to Mac'); }
+    else { S = seed(); save(); }
+    return;
+  }
+
+  // MODE === 'cloud'
+  $('lockBtn').classList.remove('hide');
+  $('footNote').textContent = 'This is the online copy. Changes save to the encrypted budget file and are shared with everyone who has the passphrase, and the Mac picks them up when it’s on. Bank transactions arrive through bank update files (Import file) or can be added by hand.';
+  if(!window.crypto || !crypto.subtle){ await showLock('This browser can’t open the encrypted budget. Try Safari or Chrome.', true); return new Promise(() => {}); }
+  if(!(await tryRemembered())) await showLock();
+  setSync('Loading…');
+  let res;
+  while(true){
+    try{ res = await cloudFetch(); break; }
+    catch(e){
+      if(e.message === 'locked'){ cloudTrouble(e); return new Promise(() => {}); }
+      if(e.message === 'auth'){ await showLock('The GitHub key for this budget has expired or was cancelled. Update it in Budget Server on the Mac.', true); return new Promise(() => {}); }
+      await showLock('Can’t reach GitHub right now. Check the connection and try again.'); // retry after Unlock
+    }
+  }
+  if(res.missing){ await showLock('The budget hasn’t been put online yet. Turn on the online copy in Budget Server on the Mac.', true); return new Promise(() => {}); }
+  applyRemote(res);
+  if(!S){ S = seed(); save(); }
+  else if((S.seedVersion||'') < SEED_VERSION){ mergeSeed(); save(); }
+  else setSync('Saved online');
+}
+async function pushSave(){
+  saveTimer = null;
+  if(saving){ pendingSave = true; return; }
+  saving = true;
+  try{
+    if(MODE === 'cloud'){
+      try{
+        if(await cloudPush() === 'conflict'){ await pullLatest(true); return; }
+        setSync('Saved online');
+      }catch(e){ cloudTrouble(e, true); }
+      return;
+    }
+    const r = await fetch('/api/data', {method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({baseVersion: serverVersion, state: S})});
+    if(r.status === 401){ location.href = '/login'; return; }
+    if(r.status === 409){ await pullLatest(true); return; }
+    if(r.status === 502){ setSync('Not saved — the Mac can’t reach the online copy. It will retry with your next change.', true); return; }
+    if(!r.ok) throw new Error('save failed');
+    const j = await r.json(); serverVersion = j.version; setSync('Saved to Mac');
+  }catch(e){ setSync('Not saved — can’t reach the Mac', true); }
+  finally{ saving = false; if(pendingSave){ pendingSave = false; pushSave(); } }
+}
+async function pullLatest(conflict){
+  try{
+    if(MODE === 'cloud'){
+      const res = await cloudFetch();
+      if(!res.payload) return;
+      applyRemote(res); render();
+    } else {
+      const r = await fetch('/api/data', {cache:'no-store'});
+      if(!r.ok) return;
+      const j = await r.json();
+      serverVersion = j.version;
+      if(j.state){ S = j.state; render(); }
+    }
+    if(conflict){ setSync('Someone else saved first — check your last change', true); alert('This budget was just changed on another device, so the latest version was loaded. Please check that your last change is still there and redo it if not.'); }
+    else setSync(okLabel());
+  }catch(e){ if(MODE === 'cloud') cloudTrouble(e, conflict); }
+}
+function save(){
+  if(MODE === 'local'){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} return; }
+  setSync('Saving…');
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(pushSave, MODE === 'cloud' ? 800 : 300);
+}
+/* Pick up changes made on other devices. */
+let polling = false, tick = 0;
+const busy = () => {
+  if(saving || saveTimer) return true;
+  const a = document.activeElement;
+  return !!(a && (a.tagName === 'INPUT' || a.tagName === 'SELECT') && a.id !== 'passIn');
+};
+async function checkForChanges(){
+  if(MODE === 'local' || !S || polling || busy() || document.hidden) return;
+  polling = true;
+  try{
+    if(MODE === 'cloud'){
+      try{
+        const res = await cloudFetch();
+        if(busy()) return;
+        if(res.payload && res.sha !== CLOUD.sha && (res.payload.version || 0) > CLOUD.version){ applyRemote(res); render(); }
+        setSync('Saved online');
+      }catch(e){ cloudTrouble(e, false); }
+      return;
+    }
+    const r = await fetch('/api/version', {cache:'no-store'});
+    if(r.status === 401){ location.href = '/login'; return; }
+    if(!r.ok) return;
+    const j = await r.json();
+    if(busy()) return;
+    if(j.version !== serverVersion) await pullLatest(false); else setSync('Saved to Mac');
+  }catch(e){ setSync('Can’t reach the Mac', true); }
+  finally{ polling = false; }
+}
+setInterval(() => { tick++; if(MODE === 'server' || (MODE === 'cloud' && tick % 3 === 0)) checkForChanges(); }, 10000);
+document.addEventListener('visibilitychange', () => { if(!document.hidden) checkForChanges(); });
+
+/* ---------- helpers ---------- */
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = n => { n = Math.round((+n||0)*100)/100; return (n<0?'−':'') + '$' + Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}); };
+const num = v => { const n = parseFloat(String(v).replace(/[$,\s]/g,'')); return isNaN(n) ? 0 : n; };
+const MN = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const ymLabel = ym => { const [y,m] = ym.split('-').map(Number); return MN[m-1] + ' ' + y; };
+const shiftYM = (ym, d) => { let [y,m] = ym.split('-').map(Number); m += d; while(m>12){m-=12;y++;} while(m<1){m+=12;y--;} return y + '-' + String(m).padStart(2,'0'); };
+const qOf = ym => { const [y,m] = ym.split('-').map(Number); return {y, q:Math.floor((m-1)/3)+1}; };
+const prevQKey = ym => { const {y,q} = qOf(ym); return q===1 ? (y-1)+'-Q4' : y+'-Q'+(q-1); };
+const qMonths = key => { const [y,q] = key.split('-Q').map(Number); const ny = q===4 ? y+1 : y; const nq = q===4 ? 1 : q+1; const s=(nq-1)*3+1; return [0,1,2].map(i => ny+'-'+String(s+i).padStart(2,'0')); };
+const todayYM = () => { const d = new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); };
+
+function getMonth(ym){
+  if(!S.months[ym]){
+    const prior = Object.keys(S.months).filter(k => k < ym).sort().pop();
+    const alloc = {};
+    S.categories.forEach(c => alloc[c.id] = prior ? (S.months[prior].alloc[c.id] || 0) : 0);
+    S.months[ym] = {alloc, fromSavings:0, closed:false, snap:null, tx:[]};
+  }
+  return S.months[ym];
+}
+const salaryTotal = () => S.salaries.reduce((a,s) => a + num(s.amount), 0);
+function quarterlyFor(ym){
+  const key = prevQKey(ym);
+  const total = S.quarterly.filter(q => q.quarter === key).reduce((a,q) => a + num(q.amount), 0);
+  return {key, total, perMonth: total/3};
+}
+function monthCalc(ym){
+  const M = getMonth(ym);
+  const qf = quarterlyFor(ym);
+  const income = salaryTotal() + qf.perMonth + num(M.fromSavings);
+  const allocated = S.categories.reduce((a,c) => a + num(M.alloc[c.id]), 0);
+  const spentBy = {}; let spent = 0;
+  M.tx.forEach(t => { spentBy[t.cat] = (spentBy[t.cat]||0) + num(t.amount); spent += num(t.amount); });
+  return {M, qf, income, allocated, spent, spentBy, toAllocate: income - allocated, remaining: allocated - spent};
+}
+
+/* ---------- state ---------- */
+let cur = todayYM() >= '2026-12' ? todayYM() : '2026-12';
+let tab = 'month';
+
+/* ---------- renderers ---------- */
+function renderMonth(){
+  const c = monthCalc(cur), M = c.M, lock = M.closed;
+  const tClass = Math.abs(c.toAllocate) < 0.005 ? 'zero' : (c.toAllocate < 0 ? 'over' : 'under');
+  const tMsg = Math.abs(c.toAllocate) < 0.005 ? 'Every dollar has a job' : (c.toAllocate < 0 ? 'Allocated more than you have' : 'Still to assign');
+  let rows = S.categories.map(cat => {
+    const a = num(M.alloc[cat.id]), s = c.spentBy[cat.id] || 0, r = a - s;
+    const pct = a > 0 ? Math.min(100, s/a*100) : (s>0?100:0);
+    return `<tr>
+      <td class="t">${esc(cat.name)}</td>
+      <td class="n" data-label="Allocated"><input class="amt" inputmode="decimal" data-alloc="${cat.id}" value="${a.toFixed(2)}" ${lock?'disabled':''}></td>
+      <td class="n" data-label="Spent">${fmt(s)}</td>
+      <td class="n ${r<0?'neg':''}" data-label="Remaining">${fmt(r)}</td>
+      <td class="full" style="width:18%"><div class="bar"><i class="${s>a?'over':''}" style="width:${pct}%"></i></div></td>
+      <td class="n x">${lock?'':`<button class="link" title="Remove category" aria-label="Remove ${esc(cat.name)}" data-delcat="${cat.id}">✕</button>`}</td>
+    </tr>`;
+  }).join('');
+  const uncats = Object.keys(c.spentBy).filter(k => !S.categories.find(x => x.id===k));
+  uncats.forEach(k => { rows += `<tr><td class="t"><em>Removed category</em></td><td></td><td class="n" data-label="Spent">${fmt(c.spentBy[k])}</td><td class="n neg" data-label="Remaining">${fmt(-c.spentBy[k])}</td><td></td><td></td></tr>`; });
+
+  const opts = S.categories.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('');
+  const txRows = M.tx.slice().sort((a,b) => b.date.localeCompare(a.date)).map(t => {
+    const cn = (S.categories.find(x => x.id===t.cat)||{name:'Removed category'}).name;
+    return `<tr><td data-label="Date"><span>${t.pending?'<span class="pill">Pending</span> ':''}${esc(t.date)}</span></td><td class="t">${esc(t.desc)}</td><td data-label="Category">${esc(cn)}</td><td data-label="Account">${esc(t.acct)}</td><td class="n ${num(t.amount)<0?'pos':''}" data-label="Amount">${fmt(t.amount)}</td><td class="n x">${lock?'':`<button class="link" data-deltx="${t.id}" title="Delete" aria-label="Delete transaction">✕</button>`}</td></tr>`;
+  }).join('') || `<tr><td colspan="6" class="sub full">No transactions yet this month.</td></tr>`;
+
+  const qNote = c.qf.total > 0
+    ? `${c.qf.key.replace('-',' ')} pay of ${fmt(c.qf.total)} ÷ 3`
+    : `No ${c.qf.key.replace('-',' ')} pay entered yet — add it on the Quarterly pay tab`;
+
+  document.getElementById('tab-month').innerHTML = `
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <div class="monthbar">
+          <button class="btn" id="prevM" aria-label="Previous month">‹</button>
+          <div class="m">${ymLabel(cur)}</div>
+          <button class="btn" id="nextM" aria-label="Next month">›</button>
+          <span class="pill ${lock?'closed':''}">${lock?'Closed out':'Open'}</span>
+        </div>
+        <div>${lock ? `<button class="btn" id="reopen">Reopen month</button>` : `<button class="btn primary" id="closeM">Close out month</button>`}</div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="stat"><div class="k">Money for the month</div><div class="v">${fmt(c.income)}</div></div>
+      <div class="stat ${tClass}"><div class="k">Left to allocate</div><div class="v">${fmt(c.toAllocate)}</div><div class="sub">${tMsg}</div></div>
+      <div class="stat"><div class="k">Spent</div><div class="v">${fmt(c.spent)}</div><div class="sub">of ${fmt(c.allocated)} allocated</div></div>
+      <div class="stat"><div class="k">Remaining</div><div class="v ${c.remaining<0?'neg':''}">${fmt(c.remaining)}</div></div>
+    </div>
+
+    ${lock && M.snap ? `<div class="callout">Closed out: ${fmt(M.snap.leftover)} ${M.snap.leftover>=0?'unspent stays in USAA savings':'overspent came out of USAA savings'}.</div>` : ''}
+
+    <div class="card">
+      <h2>Where the month’s money comes from</h2>
+      <table class="tbl">
+        ${S.salaries.map(s => `<tr><td>${esc(s.name)}</td><td class="n">${fmt(s.amount)}</td></tr>`).join('')}
+        <tr><td>Quarterly business pay <span class="sub">(${qNote})</span></td><td class="n">${fmt(c.qf.perMonth)}</td></tr>
+        <tr><td>Pulled from savings this month</td><td class="n"><input class="amt" inputmode="decimal" id="fromSav" value="${num(M.fromSavings).toFixed(2)}" ${lock?'disabled':''}></td></tr>
+        <tfoot><tr><td>Total</td><td class="n">${fmt(c.income)}</td></tr></tfoot>
+      </table>
+      <div class="note">Edit the monthly salary amounts on the Quarterly pay tab.</div>
+    </div>
+
+    <div class="card">
+      <h2>Allocations</h2>
+      <div class="scroll"><table class="tbl stack">
+        <thead><tr><th>Category</th><th class="n">Allocated</th><th class="n">Spent</th><th class="n">Remaining</th><th></th><th></th></tr></thead>
+        <tbody>${rows}</tbody>
+        <tfoot><tr><td class="t">Total</td><td class="n" data-label="Allocated">${fmt(c.allocated)}</td><td class="n" data-label="Spent">${fmt(c.spent)}</td><td class="n ${c.remaining<0?'neg':''}" data-label="Remaining">${fmt(c.remaining)}</td><td></td><td></td></tr></tfoot>
+      </table></div>
+      ${lock?'':`<div class="row" style="margin-top:10px"><input id="newCat" placeholder="New category name" style="flex:1;min-width:180px"><button class="btn" id="addCat">Add category</button></div>`}
+    </div>
+
+    <div class="card">
+      <h2>Transactions</h2>
+      ${lock?'':`<div class="addform">
+        <input type="date" id="txDate" value="${cur}-${String(Math.min(new Date().getDate(),28)).padStart(2,'0')}">
+        <input class="desc" id="txDesc" placeholder="Description">
+        <input class="amt" id="txAmt" inputmode="decimal" placeholder="Amount" style="width:auto">
+        <label class="refund"><input type="checkbox" id="txRefund"> Refund</label>
+        <select id="txCat" aria-label="Category">${opts}</select>
+        <select id="txAcct" aria-label="Account">${ACCTS.map(a => `<option>${a}</option>`).join('')}</select>
+        <button class="btn primary" id="addTx">Add</button>
+      </div>`}
+      <div class="scroll" style="margin-top:10px"><table class="tbl stack">
+        <thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Account</th><th class="n">Amount</th><th></th></tr></thead>
+        <tbody>${txRows}</tbody>
+      </table></div>
+      <div class="note">For a refund, tick Refund (or enter a negative amount).</div>
+    </div>`;
+
+  bind('#prevM','click',() => { cur = shiftYM(cur,-1); render(); });
+  bind('#nextM','click',() => { cur = shiftYM(cur,1); render(); });
+  bind('#closeM','click',() => {
+    const cc = monthCalc(cur);
+    let msg = `Close out ${ymLabel(cur)}?\n\nAllocated ${fmt(cc.allocated)}, spent ${fmt(cc.spent)}.\n`;
+    msg += cc.remaining >= 0 ? `${fmt(cc.remaining)} unspent stays in savings.` : `${fmt(-cc.remaining)} overspent comes out of savings.`;
+    if(Math.abs(cc.toAllocate) >= 0.005) msg += `\n\nNote: ${fmt(cc.toAllocate)} was never allocated.`;
+    if(!confirm(msg)) return;
+    M.closed = true; M.snap = {income:cc.income, allocated:cc.allocated, spent:cc.spent, leftover:cc.remaining, unallocated:cc.toAllocate, closedOn:new Date().toISOString().slice(0,10)};
+    save(); render();
+  });
+  bind('#reopen','click',() => { M.closed = false; M.snap = null; save(); render(); });
+  document.querySelectorAll('[data-alloc]').forEach(el => el.addEventListener('change', e => { M.alloc[e.target.dataset.alloc] = num(e.target.value); save(); render(); }));
+  bind('#fromSav','change', e => { M.fromSavings = num(e.target.value); save(); render(); });
+  document.querySelectorAll('[data-delcat]').forEach(el => el.addEventListener('click', e => {
+    const id = e.target.dataset.delcat, cat = S.categories.find(x => x.id===id);
+    if(!confirm(`Remove “${cat.name}” from all months? Its past transactions stay listed.`)) return;
+    S.categories = S.categories.filter(x => x.id!==id); save(); render();
+  }));
+  bind('#addCat','click',() => {
+    const n = document.getElementById('newCat').value.trim(); if(!n) return;
+    const id = 'c'+uid(); S.categories.push({id, name:n}); M.alloc[id] = 0; save(); render();
+  });
+  bind('#addTx','click',() => {
+    const d = document.getElementById('txDate').value, desc = document.getElementById('txDesc').value.trim();
+    let amt = num(document.getElementById('txAmt').value);
+    if(document.getElementById('txRefund').checked) amt = -Math.abs(amt);
+    if(!d || !amt){ alert('Enter a date and an amount.'); return; }
+    const ym = d.slice(0,7), target = getMonth(ym);
+    if(target.closed){ alert(ymLabel(ym)+' is closed. Reopen it first.'); return; }
+    target.tx.push({id:uid(), date:d, desc:desc||'(no description)', amount:amt, cat:document.getElementById('txCat').value, acct:document.getElementById('txAcct').value});
+    save(); if(ym !== cur){ cur = ym; } render();
+  });
+  document.querySelectorAll('[data-deltx]').forEach(el => el.addEventListener('click', e => { M.tx = M.tx.filter(t => t.id !== e.target.dataset.deltx); save(); render(); }));
+}
+
+function renderQuarterly(){
+  const qs = S.quarterly.slice().sort((a,b) => b.quarter.localeCompare(a.quarter));
+  const rows = qs.map(q => {
+    const ms = qMonths(q.quarter);
+    return `<tr>
+      <td data-label="Quarter earned"><input data-qf="quarter" data-qid="${q.id}" value="${esc(q.quarter)}" style="width:110px" aria-label="Quarter earned"></td>
+      <td data-label="Date paid"><input type="date" data-qf="paid" data-qid="${q.id}" value="${esc(q.paid||'')}" aria-label="Date paid"></td>
+      <td class="n" data-label="Amount"><input class="amt" inputmode="decimal" data-qf="amount" data-qid="${q.id}" value="${num(q.amount).toFixed(2)}" aria-label="Amount"></td>
+      <td data-label="Funds">${ms.map(m => ymLabel(m).slice(0,3)+' '+m.slice(0,4)).join(', ')}</td>
+      <td class="n" data-label="Per month">${fmt(num(q.amount)/3)}</td>
+      <td data-label="Note"><input data-qf="note" data-qid="${q.id}" value="${esc(q.note||'')}" placeholder="Note" aria-label="Note"></td>
+      <td class="x"><button class="link" data-delq="${q.id}" title="Delete" aria-label="Delete quarterly pay">✕</button></td>
+    </tr>`;
+  }).join('') || `<tr><td colspan="7" class="sub full">No quarterly pay entered yet.</td></tr>`;
+
+  // outlook: next 6 months of monthly money
+  let look = '';
+  for(let i=-2;i<4;i++){
+    const ym = shiftYM(todayYM(), i), qf = quarterlyFor(ym);
+    look += `<tr><td class="t">${ymLabel(ym)}</td><td class="n" data-label="Salaries">${fmt(salaryTotal())}</td><td class="n" data-label="Quarterly share">${fmt(qf.perMonth)}</td><td class="n" data-label="Total"><strong>${fmt(salaryTotal()+qf.perMonth)}</strong></td><td class="sub" data-label="">${qf.total>0?qf.key.replace('-',' ')+' pay':'needs '+qf.key.replace('-',' ')+' pay'}</td></tr>`;
+  }
+  const {y,q} = qOf(todayYM());
+  const thisQ = y+'-Q'+q, hasThisQ = S.quarterly.some(x => x.quarter===thisQ);
+
+  document.getElementById('tab-quarterly').innerHTML = `
+    ${!hasThisQ ? `<div class="callout warn">When ${thisQ.replace('-',' ')} ends, add what you pay yourself for it here. It will be split evenly across the three months of the next quarter.</div>` : ''}
+    <div class="card">
+      <h2>Monthly salaries</h2>
+      <table class="tbl">
+        ${S.salaries.map(s => `<tr><td><input class="wide" data-sf="name" data-sid="${s.id}" value="${esc(s.name)}" aria-label="Income name"></td><td class="n"><input class="amt" inputmode="decimal" data-sf="amount" data-sid="${s.id}" value="${num(s.amount).toFixed(2)}" aria-label="Amount"></td><td><button class="link" data-dels="${s.id}" title="Remove" aria-label="Remove income line">✕</button></td></tr>`).join('')}
+        <tfoot><tr><td>Total per month</td><td class="n">${fmt(salaryTotal())}</td><td></td></tr></tfoot>
+      </table>
+      <div class="row" style="margin-top:8px"><button class="btn" id="addSal">Add income line</button></div>
+    </div>
+
+    <div class="card">
+      <h2>Quarterly business pay</h2>
+      <div class="scroll"><table class="tbl stack">
+        <thead><tr><th>Quarter earned</th><th>Date paid</th><th class="n">Amount</th><th>Funds</th><th class="n">Per month</th><th>Note</th><th></th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table></div>
+      <div class="row" style="margin-top:10px"><button class="btn primary" id="addQ">Add quarterly pay</button></div>
+      <div class="note">Quarter format is YYYY-Q# (for example 2026-Q4). Pay for 2026-Q4, entered around Jan 1, funds January–March 2027.</div>
+    </div>
+
+    <div class="card">
+      <h2>Monthly money outlook</h2>
+      <div class="scroll"><table class="tbl stack">
+        <thead><tr><th>Month</th><th class="n">Salaries</th><th class="n">Quarterly share</th><th class="n">Total</th><th></th></tr></thead>
+        <tbody>${look}</tbody>
+      </table></div>
+    </div>`;
+
+  document.querySelectorAll('[data-sf]').forEach(el => el.addEventListener('change', e => {
+    const s = S.salaries.find(x => x.id===e.target.dataset.sid); const f = e.target.dataset.sf;
+    s[f] = f==='amount' ? num(e.target.value) : e.target.value; save(); render();
+  }));
+  document.querySelectorAll('[data-dels]').forEach(el => el.addEventListener('click', e => { if(!confirm('Remove this income line?')) return; S.salaries = S.salaries.filter(x => x.id!==e.target.dataset.dels); save(); render(); }));
+  bind('#addSal','click',() => { S.salaries.push({id:uid(), name:'New income', amount:0}); save(); render(); });
+  document.querySelectorAll('[data-qf]').forEach(el => el.addEventListener('change', e => {
+    const q = S.quarterly.find(x => x.id===e.target.dataset.qid); const f = e.target.dataset.qf;
+    let v = e.target.value;
+    if(f==='amount') v = num(v);
+    if(f==='quarter'){ v = v.trim().toUpperCase().replace(/\s+/,'-'); if(!/^\d{4}-Q[1-4]$/.test(v)){ alert('Use the format 2026-Q4.'); render(); return; } }
+    q[f] = v; save(); render();
+  }));
+  document.querySelectorAll('[data-delq]').forEach(el => el.addEventListener('click', e => { if(!confirm('Delete this quarterly pay entry?')) return; S.quarterly = S.quarterly.filter(x => x.id!==e.target.dataset.delq); save(); render(); }));
+  bind('#addQ','click',() => {
+    const {y,q} = qOf(todayYM());
+    const latest = S.quarterly.map(x => x.quarter).sort().pop();
+    let key = y+'-Q'+q;
+    if(latest && latest >= key){ const [ly,lq] = latest.split('-Q').map(Number); key = lq===4 ? (ly+1)+'-Q1' : ly+'-Q'+(lq+1); }
+    S.quarterly.push({id:uid(), quarter:key, amount:0, paid:'', note:''}); save(); render();
+  });
+}
+
+function renderSavings(){
+  const sv = S.savings;
+  const bTotal = sv.buckets.reduce((a,b) => a + num(b.amount), 0);
+  const c = monthCalc(todayYM());
+  const monthLeft = c.M.closed ? 0 : Math.max(0, c.remaining);
+  const unassigned = num(sv.balance) - bTotal - monthLeft;
+  document.getElementById('tab-savings').innerHTML = `
+    <div class="grid">
+      <div class="stat"><div class="k">USAA Checking balance</div><div class="v">${fmt(sv.balance)}</div><div class="sub">as of ${esc(sv.asOf)}</div></div>
+      <div class="stat"><div class="k">In named buckets</div><div class="v">${fmt(bTotal)}</div></div>
+      <div class="stat"><div class="k">This month’s unspent allocation</div><div class="v">${fmt(monthLeft)}</div></div>
+      <div class="stat ${unassigned<0?'over':''}"><div class="k">Unassigned savings</div><div class="v">${fmt(unassigned)}</div></div>
+    </div>
+    <div class="card">
+      <h2>Update the USAA balance</h2>
+      <div class="row">
+        <input class="amt" inputmode="decimal" id="svBal" value="${num(sv.balance).toFixed(2)}" aria-label="USAA balance">
+        <input type="date" id="svAsOf" value="${esc(sv.asOf)}">
+        <span class="sub">Enter what USAA shows, and the date.</span>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Virtual savings buckets</h2>
+      <table class="tbl">
+        <thead><tr><th>Bucket</th><th class="n">Amount</th><th></th></tr></thead>
+        <tbody>${sv.buckets.map(b => `<tr><td><input class="wide" data-bf="name" data-bid="${b.id}" value="${esc(b.name)}" aria-label="Bucket name"></td><td class="n"><input class="amt" inputmode="decimal" data-bf="amount" data-bid="${b.id}" value="${num(b.amount).toFixed(2)}" aria-label="Amount"></td><td><button class="link" data-delb="${b.id}" title="Remove" aria-label="Remove bucket">✕</button></td></tr>`).join('') || `<tr><td colspan="3" class="sub">No buckets yet. Add the money you set aside inside USAA (for example taxes, emergency fund, a trip).</td></tr>`}</tbody>
+        <tfoot><tr><td>Total</td><td class="n">${fmt(bTotal)}</td><td></td></tr></tfoot>
+      </table>
+      <div class="row" style="margin-top:8px"><input id="newBucket" placeholder="Bucket name" style="flex:1;min-width:160px"><input class="amt" inputmode="decimal" id="newBucketAmt" placeholder="Amount"><button class="btn" id="addBucket">Add bucket</button></div>
+      <div class="note">Unassigned savings = USAA balance − buckets − what’s still unspent in the current month’s allocation.</div>
+    </div>`;
+  bind('#svBal','change', e => { sv.balance = num(e.target.value); save(); render(); });
+  bind('#svAsOf','change', e => { sv.asOf = e.target.value; save(); render(); });
+  document.querySelectorAll('[data-bf]').forEach(el => el.addEventListener('change', e => {
+    const b = sv.buckets.find(x => x.id===e.target.dataset.bid); const f = e.target.dataset.bf;
+    b[f] = f==='amount' ? num(e.target.value) : e.target.value; save(); render();
+  }));
+  document.querySelectorAll('[data-delb]').forEach(el => el.addEventListener('click', e => { if(!confirm('Remove this bucket?')) return; sv.buckets = sv.buckets.filter(x => x.id!==e.target.dataset.delb); save(); render(); }));
+  bind('#addBucket','click',() => {
+    const n = document.getElementById('newBucket').value.trim(); if(!n) return;
+    sv.buckets.push({id:uid(), name:n, amount:num(document.getElementById('newBucketAmt').value)}); save(); render();
+  });
+}
+
+/* Business snapshot comes in with bank update files:
+   business: {asOf, title, accounts:[{name,note,label,amt}], months:[{m,dep,out,card}], quarters:[{label,amount,sub}], note} */
+function renderBusiness(){
+  const B = S.business;
+  if(!B){
+    document.getElementById('tab-business').innerHTML = `<div class="card"><h2>Business</h2><p class="sub" style="margin:0">No business snapshot yet. It arrives with the next bank update file (send “update my budget” in the Claude chat, then use Import file).</p></div>`;
+    return;
+  }
+  const months = B.months || [];
+  const tot = months.reduce((a,m) => ({dep:a.dep+num(m.dep), out:a.out+num(m.out), card:a.card+num(m.card)}), {dep:0,out:0,card:0});
+  document.getElementById('tab-business').innerHTML = `
+    <div class="callout">Snapshot from your linked accounts as of ${esc(B.asOf)}.</div>
+    <div class="grid">${(B.accounts||[]).map(a => `<div class="stat"><div class="k">${esc(a.name)}</div><div class="v">${fmt(a.amt)}</div><div class="sub">${esc(a.label)} · ${esc(a.note)}</div></div>`).join('')}</div>
+    ${months.length ? `<div class="card">
+      <h2>${esc(B.title || 'Business by month')}</h2>
+      <div class="scroll"><table class="tbl stack">
+        <thead><tr><th>Month</th><th class="n">Contract deposits</th><th class="n">Paid out of business checking</th><th class="n">Business card charges</th></tr></thead>
+        <tbody>${months.map(m => `<tr><td class="t">${esc(m.m)}</td><td class="n" data-label="Contract deposits">${fmt(m.dep)}</td><td class="n" data-label="Paid out of business checking">${fmt(m.out)}</td><td class="n" data-label="Business card charges">${fmt(m.card)}</td></tr>`).join('')}</tbody>
+        <tfoot><tr><td class="t">Total</td><td class="n" data-label="Contract deposits">${fmt(tot.dep)}</td><td class="n" data-label="Paid out of business checking">${fmt(tot.out)}</td><td class="n" data-label="Business card charges">${fmt(tot.card)}</td></tr></tfoot>
+      </table></div>
+      ${B.note ? `<div class="note">${esc(B.note)}</div>` : ''}
+    </div>` : ''}
+    <div class="grid">${(B.quarters||[]).map(q => `<div class="stat"><div class="k">${esc(q.label)}</div><div class="v">${fmt(q.amount)}</div><div class="sub">${esc(q.sub||'')}</div></div>`).join('')}</div>`;
+}
+
+function renderHistory(){
+  const ks = Object.keys(S.months).filter(k => S.months[k].closed).sort().reverse();
+  document.getElementById('tab-history').innerHTML = `
+    <div class="card">
+      <h2>Closed-out months</h2>
+      <div class="scroll"><table class="tbl stack">
+        <thead><tr><th>Month</th><th class="n">Money for month</th><th class="n">Allocated</th><th class="n">Spent</th><th class="n">Left over</th></tr></thead>
+        <tbody>${ks.map(k => { const s = S.months[k].snap || {}; return `<tr><td class="t">${ymLabel(k)}</td><td class="n" data-label="Money for month">${fmt(s.income)}</td><td class="n" data-label="Allocated">${fmt(s.allocated)}</td><td class="n" data-label="Spent">${fmt(s.spent)}</td><td class="n ${s.leftover<0?'neg':'pos'}" data-label="Left over">${fmt(s.leftover)}</td></tr>`; }).join('') || `<tr><td colspan="5" class="sub full">No months closed yet. Close out a month from the This month tab.</td></tr>`}</tbody>
+      </table></div>
+    </div>`;
+}
+
+function bind(sel, ev, fn){ const el = document.querySelector(sel); if(el) el.addEventListener(ev, fn); }
+
+function render(){
+  ['month','quarterly','savings','business','history'].forEach(t => document.getElementById('tab-'+t).classList.toggle('hide', t!==tab));
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab===tab));
+  ({month:renderMonth, quarterly:renderQuarterly, savings:renderSavings, business:renderBusiness, history:renderHistory})[tab]();
+}
+
+function showUpdate(){
+  const u = S.lastUpdate || {on:S.seedVersion||SEED_VERSION, added:0, removed:0};
+  const [y,m,d] = (u.on||SEED_VERSION).split('-').map(Number);
+  let txt = `<div class="callout" style="margin:0">Last updated from your accounts: <strong>${MN[m-1]} ${d}, ${y}</strong>`;
+  if(u.added || u.removed) txt += ` · ${u.added} new transaction${u.added===1?'':'s'} added` + (u.removed ? `, ${u.removed} pending charge${u.removed===1?'':'s'} replaced` : '');
+  txt += `</div>`;
+  document.getElementById('updateInfo').innerHTML = txt;
+  if(MODE !== 'local') document.getElementById('updateHow').innerHTML = 'Send <strong>update my budget</strong> in the Claude chat where this budget was made. Claude gives you an update file; open it here with <strong>Import file</strong>. New transactions are added and the USAA balance is updated — nothing you entered or changed is overwritten.';
+  document.getElementById('copyMsg').textContent = '';
+  document.getElementById('updatePanel').classList.remove('hide');
+}
+document.getElementById('updateBtn').addEventListener('click', showUpdate);
+document.getElementById('closeUpdate').addEventListener('click', () => document.getElementById('updatePanel').classList.add('hide'));
+document.getElementById('copyUpdate').addEventListener('click', () => {
+  const msg = document.getElementById('copyMsg');
+  try{
+    navigator.clipboard.writeText('update my budget').then(() => msg.textContent = 'Copied — paste it in the chat.', () => msg.textContent = 'Type “update my budget” in the chat.');
+  }catch(e){ msg.textContent = 'Type “update my budget” in the chat.'; }
+});
+
+document.getElementById('tabs').addEventListener('click', e => { const t = e.target.dataset.tab; if(t){ tab = t; render(); } });
+document.getElementById('exportBtn').addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify(S, null, 2)], {type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'budget-backup-'+new Date().toISOString().slice(0,10)+'.json'; a.click();
+});
+document.getElementById('importBtn').addEventListener('click', () => document.getElementById('importFile').click());
+document.getElementById('importFile').addEventListener('change', e => {
+  const f = e.target.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try{
+      const d = JSON.parse(r.result);
+      if(d.type === 'bank-update'){
+        const res = mergeFrom(d);
+        S.lastUpdate = {on: d.asOf || new Date().toISOString().slice(0,10), added: res.added, removed: res.removed};
+        save(); render();
+        alert(`Bank update imported: ${res.added} new transaction${res.added===1?'':'s'} added` + (res.removed ? `, ${res.removed} pending charge${res.removed===1?'':'s'} replaced.` : '.'));
+        return;
+      }
+      if(!d.months || !d.categories) throw 0;
+      if(!confirm('Replace everything on this page with the backup?')) return;
+      S = d; save(); render();
+    }catch(err){ alert('That file isn’t a budget backup or a bank update file.'); }
+  };
+  r.readAsText(f);
+  e.target.value = '';
+});
+
+loadAsync().then(render).catch(e => { if(e && e.message !== 'login') setSync('Couldn’t load the budget', true); });
+})();
+</script>
+</body>
+</html>
